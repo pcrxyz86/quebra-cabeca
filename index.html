@@ -1,0 +1,1398 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Quebra-Cabeça dos Animais</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #e0f2fe 0%, #fef3c7 50%, #fce7f3 100%);
+        }
+
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: var(--bg-gradient);
+            min-height: 100vh;
+            overflow-x: hidden;
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        h1, h2, h3, .font-display {
+            font-family: 'Fredoka', sans-serif;
+        }
+
+        /* Estilo do Tabuleiro e Peças */
+        .puzzle-board {
+            position: relative;
+            aspect-ratio: 1 / 1;
+            width: 100%;
+            max-width: 460px;
+            background: rgba(255, 255, 255, 0.75);
+            backdrop-filter: blur(8px);
+            border-radius: 1.5rem;
+            box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.15), inset 0 0 0 4px #ffffff;
+            padding: 8px;
+            transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.4s ease;
+        }
+
+        .puzzle-grid {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: grid;
+            gap: 4px;
+            border-radius: 1rem;
+            overflow: hidden;
+            transition: gap 0.5s ease;
+        }
+
+        .puzzle-grid.solved {
+            gap: 0px;
+        }
+
+        .puzzle-piece {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            border-radius: 0.6rem;
+            cursor: grab;
+            transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s ease, border-radius 0.5s ease;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.12), inset 0 0 0 1.5px rgba(255,255,255,0.5);
+            background-repeat: no-repeat;
+            touch-action: none;
+            z-index: 1;
+        }
+
+        .puzzle-grid.solved .puzzle-piece {
+            border-radius: 0px;
+            box-shadow: none;
+            cursor: default;
+        }
+
+        .puzzle-piece:hover:not(.solved-piece) {
+            transform: scale(1.03);
+            z-index: 10;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2), inset 0 0 0 2px #fff;
+        }
+
+        .puzzle-piece.selected {
+            transform: scale(1.06) !important;
+            z-index: 20;
+            box-shadow: 0 0 0 4px #f59e0b, 0 15px 25px rgba(245, 158, 11, 0.4);
+            animation: pulse-select 1.2s infinite;
+        }
+
+        .puzzle-piece.drag-over {
+            transform: scale(0.94);
+            box-shadow: 0 0 0 4px #10b981;
+            opacity: 0.85;
+        }
+
+        .puzzle-piece.correct-hint::after {
+            content: '✓';
+            position: absolute;
+            top: 4px;
+            right: 6px;
+            background: rgba(16, 185, 129, 0.9);
+            color: white;
+            font-size: 11px;
+            font-weight: bold;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            pointer-events: none;
+            animation: pop-in 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .puzzle-grid.solved .puzzle-piece.correct-hint::after {
+            display: none;
+        }
+
+        /* Animações de Vitória */
+        @keyframes pulse-select {
+            0%, 100% { box-shadow: 0 0 0 4px #f59e0b, 0 12px 20px rgba(245, 158, 11, 0.35); }
+            50% { box-shadow: 0 0 0 7px #fbbf24, 0 16px 28px rgba(245, 158, 11, 0.55); }
+        }
+
+        @keyframes pop-in {
+            0% { transform: scale(0); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        @keyframes victory-bounce {
+            0% { transform: scale(1); }
+            30% { transform: scale(1.07) rotate(-1.5deg); }
+            55% { transform: scale(1.05) rotate(1.5deg); }
+            75% { transform: scale(1.02) rotate(-0.5deg); }
+            100% { transform: scale(1) rotate(0deg); }
+        }
+
+        .board-victory {
+            animation: victory-bounce 0.85s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 0 40px rgba(250, 204, 21, 0.85), 0 0 80px rgba(236, 72, 153, 0.45), inset 0 0 0 6px #fde047 !important;
+        }
+
+        /* Efeito de brilho mágico (shimmer) passando pela imagem completa */
+        .victory-shine {
+            position: absolute;
+            top: 0;
+            left: -150%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(
+                115deg,
+                transparent 20%,
+                rgba(255, 255, 255, 0.75) 50%,
+                transparent 80%
+            );
+            transform: skewX(-20deg);
+            pointer-events: none;
+            z-index: 30;
+            animation: shine-sweep 1.2s ease-in-out forwards;
+        }
+
+        @keyframes shine-sweep {
+            0% { left: -150%; }
+            100% { left: 160%; }
+        }
+
+        /* Botões Estilo Jogo */
+        .btn-game {
+            transition: all 0.15s ease;
+            box-shadow: 0 4px 0 rgba(0, 0, 0, 0.15);
+        }
+        .btn-game:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.15);
+        }
+
+        /* Barra de rolagem customizada para seletor de animais */
+        .animal-scroll::-webkit-scrollbar {
+            height: 6px;
+        }
+        .animal-scroll::-webkit-scrollbar-track {
+            background: rgba(255,255,255,0.4);
+            border-radius: 10px;
+        }
+        .animal-scroll::-webkit-scrollbar-thumb {
+            background: rgba(99, 102, 241, 0.4);
+            border-radius: 10px;
+        }
+
+        /* Canvas de Confetes */
+        #confetti-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        /* Ghost piece para arraste em touch */
+        #touch-ghost {
+            position: fixed;
+            pointer-events: none;
+            z-index: 9999;
+            border-radius: 0.75rem;
+            box-shadow: 0 18px 30px rgba(0,0,0,0.35), 0 0 0 3px #f59e0b;
+            transform: translate(-50%, -50%) scale(1.08);
+            opacity: 0.92;
+            display: none;
+            background-repeat: no-repeat;
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col items-center justify-between py-4 px-3 sm:px-6">
+
+    <!-- Canvas para explosão de confetes e estrelas -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- Elemento fantasma para arrastar no celular/tablet -->
+    <div id="touch-ghost"></div>
+
+    <!-- Cabeçalho -->
+    <header class="w-full max-w-4xl flex flex-wrap items-center justify-between gap-3 mb-3">
+        <div class="flex items-center gap-2.5">
+            <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-amber-400 to-orange-500 flex items-center justify-center text-2xl shadow-md border-2 border-white">
+                🧩
+            </div>
+            <div>
+                <h1 class="text-xl sm:text-2xl md:text-3xl font-bold text-slate-800 leading-tight tracking-tight">
+                    Quebra-Cabeça Animal
+                </h1>
+                <p class="text-xs sm:text-sm text-slate-600 font-semibold">Arraste ou toque em duas peças para trocar!</p>
+            </div>
+        </div>
+
+        <!-- Placar e Botão de Som -->
+        <div class="flex items-center gap-2 sm:gap-3 ml-auto">
+            <div class="bg-white/85 backdrop-blur px-3 py-1.5 rounded-2xl shadow-sm border border-white flex items-center gap-1.5">
+                <span class="text-base">⏱️</span>
+                <span id="timer-display" class="font-display font-bold text-sm sm:text-base text-indigo-600 tabular-nums">00:00</span>
+            </div>
+            <div class="bg-white/85 backdrop-blur px-3 py-1.5 rounded-2xl shadow-sm border border-white flex items-center gap-1.5">
+                <span class="text-base">👣</span>
+                <span id="moves-display" class="font-display font-bold text-sm sm:text-base text-emerald-600 tabular-nums">0</span>
+            </div>
+            <button id="sound-toggle" aria-label="Alternar Som" class="btn-game bg-white hover:bg-amber-50 text-slate-700 w-10 h-10 rounded-2xl flex items-center justify-center text-lg border border-slate-200">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- Seletor de Animais -->
+    <section class="w-full max-w-4xl mb-4">
+        <div id="animal-selector" class="animal-scroll flex items-center gap-2.5 overflow-x-auto pb-2 px-1 justify-start sm:justify-center">
+            <!-- Gerado via JavaScript -->
+        </div>
+    </section>
+
+    <!-- Área Principal do Jogo -->
+    <main class="w-full max-w-4xl flex-1 flex flex-col lg:flex-row items-center justify-center gap-5 lg:gap-8 my-auto">
+        
+        <!-- Tabuleiro do Quebra-Cabeça -->
+        <div class="w-full flex flex-col items-center justify-center max-w-[460px]">
+            <div id="board-container" class="puzzle-board">
+                <div id="puzzle-grid" class="puzzle-grid"></div>
+                
+                <!-- Overlay de Dica (Imagem Original) -->
+                <div id="hint-overlay" class="absolute inset-2 rounded-2xl overflow-hidden opacity-0 pointer-events-none transition-opacity duration-300 z-20 shadow-inner bg-white">
+                    <img id="hint-image" src="" alt="Imagem Original" class="w-full h-full object-cover">
+                    <div class="absolute bottom-3 left-1/2 -translate-x-1/2 bg-slate-900/80 text-white text-xs font-bold px-3 py-1 rounded-full backdrop-blur-sm">
+                        Imagem Original
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Painel Lateral de Controles e Miniatura -->
+        <aside class="w-full max-w-[460px] lg:w-72 bg-white/80 backdrop-blur-md rounded-3xl p-4 sm:p-5 shadow-lg border-2 border-white flex flex-col gap-4">
+            
+            <!-- Miniatura de Referência & Nome do Animal -->
+            <div class="flex items-center gap-3.5 bg-slate-50/90 p-2.5 rounded-2xl border border-slate-100">
+                <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden shadow-sm border-2 border-white shrink-0 bg-white">
+                    <img id="preview-thumb" src="" alt="Miniatura" class="w-full h-full object-cover">
+                </div>
+                <div class="flex-1 min-w-0">
+                    <span class="text-[11px] uppercase tracking-wider font-extrabold text-indigo-500 block">Desafio Atual</span>
+                    <h2 id="animal-title" class="text-lg sm:text-xl font-bold text-slate-800 truncate">Leão Corajoso</h2>
+                    <div class="w-full bg-slate-200 h-2 rounded-full mt-1.5 overflow-hidden">
+                        <div id="progress-bar" class="bg-gradient-to-r from-emerald-400 to-teal-500 h-full rounded-full transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                    <p id="progress-text" class="text-xs text-slate-500 font-bold mt-1">0% concluído</p>
+                </div>
+            </div>
+
+            <!-- Seletor de Dificuldade -->
+            <div>
+                <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">Dificuldade</label>
+                <div class="grid grid-cols-3 gap-2" id="difficulty-selector">
+                    <button data-size="3" class="diff-btn btn-game py-2 px-2 rounded-xl font-display font-bold text-sm bg-indigo-500 text-white border border-indigo-600">
+                        Fácil 3×3
+                    </button>
+                    <button data-size="4" class="diff-btn btn-game py-2 px-2 rounded-xl font-display font-bold text-sm bg-white text-slate-700 hover:bg-indigo-50 border border-slate-200">
+                        Médio 4×4
+                    </button>
+                    <button data-size="5" class="diff-btn btn-game py-2 px-2 rounded-xl font-display font-bold text-sm bg-white text-slate-700 hover:bg-indigo-50 border border-slate-200">
+                        Difícil 5×5
+                    </button>
+                </div>
+            </div>
+
+            <!-- Botões de Ação -->
+            <div class="grid grid-cols-2 lg:grid-cols-1 gap-2.5 pt-1">
+                <button id="hint-btn" class="btn-game w-full py-2.5 px-4 rounded-2xl bg-amber-400 hover:bg-amber-500 text-amber-950 font-display font-bold text-sm sm:text-base flex items-center justify-center gap-2 border border-amber-500">
+                    <span>👁️</span> Segurar Dica
+                </button>
+                <button id="shuffle-btn" class="btn-game w-full py-2.5 px-4 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-display font-bold text-sm sm:text-base flex items-center justify-center gap-2 border border-sky-600">
+                    <span>🔀</span> Embaralhar
+                </button>
+            </div>
+        </aside>
+    </main>
+
+    <!-- Modal de Vitória Espetacular -->
+    <div id="victory-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity duration-300">
+        <div id="victory-card" class="bg-white rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl border-4 border-amber-300 transform scale-75 transition-transform duration-500 relative overflow-hidden">
+            
+            <!-- Brilho radial de fundo -->
+            <div class="absolute -top-20 -left-20 w-48 h-48 bg-amber-200/50 rounded-full blur-2xl pointer-events-none"></div>
+            <div class="absolute -bottom-20 -right-20 w-48 h-48 bg-pink-200/50 rounded-full blur-2xl pointer-events-none"></div>
+
+            <div class="relative z-10">
+                <div class="inline-flex items-center justify-center gap-1 text-3xl sm:text-4xl mb-2 animate-bounce">
+                    <span>⭐</span><span>🏆</span><span>⭐</span>
+                </div>
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-amber-500 via-orange-500 to-pink-500 mb-1">
+                    Parabéns!
+                </h2>
+                <p class="text-slate-600 font-bold text-sm mb-4">
+                    Você montou o <span id="victory-animal-name" class="text-indigo-600">Leão</span>!
+                </p>
+
+                <!-- Imagem Finalizada com Moldura Dourada -->
+                <div class="w-40 h-40 mx-auto rounded-2xl overflow-hidden shadow-lg border-4 border-amber-400 mb-4 relative">
+                    <img id="victory-image" src="" alt="Animal Completo" class="w-full h-full object-cover">
+                </div>
+
+                <!-- Estatísticas -->
+                <div class="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-100 mb-5">
+                    <div>
+                        <span class="text-xs text-slate-400 font-bold uppercase block">Tempo</span>
+                        <span id="victory-time" class="font-display text-lg font-bold text-indigo-600">00:25</span>
+                    </div>
+                    <div>
+                        <span class="text-xs text-slate-400 font-bold uppercase block">Movimentos</span>
+                        <span id="victory-moves" class="font-display text-lg font-bold text-emerald-600">12</span>
+                    </div>
+                </div>
+
+                <div class="flex flex-col gap-2.5">
+                    <button id="next-animal-btn" class="btn-game w-full py-3 px-5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-display font-bold text-base sm:text-lg shadow-lg border border-emerald-600 flex items-center justify-center gap-2">
+                        <span>Próximo Animal</span> <span>➡️</span>
+                    </button>
+                    <button id="play-again-btn" class="w-full py-2 px-4 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 font-bold text-sm transition-colors">
+                        Jogar Novamente
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * BANCO DE ILUSTRAÇÕES VETORIAIS (SVG) DOS ANIMAIS
+         * Cada animal possui arte vetorial colorida, rica em detalhes e 100% nítida em qualquer resolução.
+         */
+        const ANIMALS = [
+            {
+                id: 'lion',
+                name: 'Leão Corajoso',
+                emoji: '🦁',
+                bg: '#FEF3C7',
+                svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+                    <defs>
+                        <radialGradient id="skyLion" cx="50%" cy="40%" r="70%">
+                            <stop offset="0%" stop-color="#FDE68A"/>
+                            <stop offset="100%" stop-color="#F59E0B"/>
+                        </radialGradient>
+                        <linearGradient id="maneGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#D97706"/>
+                            <stop offset="100%" stop-color="#78350F"/>
+                        </linearGradient>
+                    </defs>
+                    <rect width="400" height="400" fill="url(#skyLion)"/>
+                    <circle cx="70" cy="70" r="35" fill="#FFFBEB" opacity="0.5"/>
+                    <path d="M0 320 Q100 290 200 320 T400 310 L400 400 L0 400 Z" fill="#65A30D"/>
+                    <path d="M0 345 Q150 325 280 350 T400 340 L400 400 L0 400 Z" fill="#4D7C0F"/>
+                    <!-- Corpo -->
+                    <rect x="145" y="255" width="110" height="105" rx="45" fill="#FBBF24"/>
+                    <ellipse cx="200" cy="305" rx="35" ry="45" fill="#FEF3C7"/>
+                    <!-- Patas -->
+                    <ellipse cx="160" cy="355" rx="22" ry="15" fill="#F59E0B"/>
+                    <ellipse cx="240" cy="355" rx="22" ry="15" fill="#F59E0B"/>
+                    <!-- Juba -->
+                    <circle cx="200" cy="180" r="115" fill="url(#maneGrad)"/>
+                    <circle cx="130" cy="115" r="35" fill="#B45309"/>
+                    <circle cx="270" cy="115" r="35" fill="#B45309"/>
+                    <circle cx="105" cy="180" r="38" fill="#92400E"/>
+                    <circle cx="295" cy="180" r="38" fill="#92400E"/>
+                    <circle cx="135" cy="245" r="35" fill="#78350F"/>
+                    <circle cx="265" cy="245" r="35" fill="#78350F"/>
+                    <!-- Orelhas -->
+                    <circle cx="135" cy="115" r="24" fill="#FBBF24"/>
+                    <circle cx="135" cy="115" r="13" fill="#92400E"/>
+                    <circle cx="265" cy="115" r="24" fill="#FBBF24"/>
+                    <circle cx="265" cy="115" r="13" fill="#92400E"/>
+                    <!-- Rosto -->
+                    <circle cx="200" cy="182" r="78" fill="#FBBF24"/>
+                    <!-- Bochechas e Focinho -->
+                    <ellipse cx="200" cy="208" rx="38" ry="28" fill="#FEF3C7"/>
+                    <path d="M186 196 Q200 188 214 196 L200 212 Z" fill="#451A03"/>
+                    <path d="M200 212 L200 223 M185 220 Q200 233 215 220" stroke="#451A03" stroke-width="4" stroke-linecap="round" fill="none"/>
+                    <!-- Olhos -->
+                    <circle cx="170" cy="168" r="11" fill="#1E293B"/>
+                    <circle cx="173" cy="164" r="4" fill="#FFFFFF"/>
+                    <circle cx="230" cy="168" r="11" fill="#1E293B"/>
+                    <circle cx="233" cy="164" r="4" fill="#FFFFFF"/>
+                    <!-- Bigodes -->
+                    <line x1="145" y1="202" x2="115" y2="196" stroke="#92400E" stroke-width="2.5" stroke-linecap="round"/>
+                    <line x1="145" y1="212" x2="115" y2="215" stroke="#92400E" stroke-width="2.5" stroke-linecap="round"/>
+                    <line x1="255" y1="202" x2="285" y2="196" stroke="#92400E" stroke-width="2.5" stroke-linecap="round"/>
+                    <line x1="255" y1="212" x2="285" y2="215" stroke="#92400E" stroke-width="2.5" stroke-linecap="round"/>
+                </svg>`
+            },
+            {
+                id: 'elephant',
+                name: 'Elefante Feliz',
+                emoji: '🐘',
+                bg: '#E0F2FE',
+                svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+                    <defs>
+                        <linearGradient id="skyEle" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" stop-color="#BAE6FD"/>
+                            <stop offset="100%" stop-color="#E0F2FE"/>
+                        </linearGradient>
+                    </defs>
+                    <rect width="400" height="400" fill="url(#skyEle)"/>
+                    <!-- Nuvens -->
+                    <g fill="#FFFFFF" opacity="0.85">
+                        <circle cx="80" cy="70" r="22"/><circle cx="105" cy="65" r="28"/><circle cx="130" cy="72" r="20"/>
+                        <circle cx="290" cy="85" r="20"/><circle cx="315" cy="80" r="25"/><circle cx="338" cy="86" r="18"/>
+                    </g>
+                    <!-- Gramado -->
+                    <path d="M0 315 Q200 285 400 315 L400 400 L0 400 Z" fill="#34D399"/>
+                    <!-- Orelhas Grandes -->
+                    <ellipse cx="105" cy="185" rx="68" ry="82" fill="#94A3B8"/>
+                    <ellipse cx="112" cy="185" rx="48" ry="62" fill="#FDA4AF"/>
+                    <ellipse cx="295" cy="185" rx="68" ry="82" fill="#94A3B8"/>
+                    <ellipse cx="288" cy="185" rx="48" ry="62" fill="#FDA4AF"/>
+                    <!-- Corpo -->
+                    <rect x="135" y="245" width="130" height="115" rx="50" fill="#64748B"/>
+                    <ellipse cx="165" cy="355" rx="24" ry="14" fill="#475569"/>
+                    <ellipse cx="235" cy="355" rx="24" ry="14" fill="#475569"/>
+                    <!-- Cabeça -->
+                    <circle cx="200" cy="185" r="85" fill="#94A3B8"/>
+                    <!-- Bochechas rosadas -->
+                    <circle cx="148" cy="205" r="14" fill="#F43F5E" opacity="0.35"/>
+                    <circle cx="252" cy="205" r="14" fill="#F43F5E" opacity="0.35"/>
+                    <!-- Olhos -->
+                    <circle cx="168" cy="172" r="11" fill="#0F172A"/>
+                    <circle cx="171" cy="168" r="4" fill="#FFFFFF"/>
+                    <circle cx="232" cy="172" r="11" fill="#0F172A"/>
+                    <circle cx="235" cy="168" r="4" fill="#FFFFFF"/>
+                    <!-- Tromba -->
+                    <path d="M182 195 Q180 265 225 268 Q248 268 245 245 Q242 232 228 238 Q216 242 216 195 Z" fill="#64748B"/>
+                    <path d="M192 215 Q202 218 208 214" stroke="#475569" stroke-width="3" stroke-linecap="round" fill="none"/>
+                    <path d="M195 232 Q205 235 212 230" stroke="#475569" stroke-width="3" stroke-linecap="round" fill="none"/>
+                    <!-- Esguicho de água divertido -->
+                    <path d="M242 230 Q265 190 255 155" stroke="#38BDF8" stroke-width="4" stroke-dasharray="6 6" stroke-linecap="round" fill="none"/>
+                    <circle cx="255" cy="145" r="5" fill="#38BDF8"/>
+                    <circle cx="268" cy="155" r="4" fill="#38BDF8"/>
+                </svg>`
+            },
+            {
+                id: 'panda',
+                name: 'Panda Fofinho',
+                emoji: '🐼',
+                bg: '#DCFCE7',
+                svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+                    <rect width="400" height="400" fill="#DCFCE7"/>
+                    <!-- Bambus ao fundo -->
+                    <g fill="#4ADE80" opacity="0.6">
+                        <rect x="35" y="0" width="16" height="400" rx="4"/>
+                        <rect x="65" y="0" width="12" height="400" rx="4"/>
+                        <rect x="330" y="0" width="18" height="400" rx="4"/>
+                        <rect x="360" y="0" width="12" height="400" rx="4"/>
+                    </g>
+                    <g stroke="#16A34A" stroke-width="3" opacity="0.6">
+                        <line x1="35" y1="90" x2="51" y2="90"/><line x1="35" y1="210" x2="51" y2="210"/>
+                        <line x1="330" y1="130" x2="348" y2="130"/><line x1="330" y1="260" x2="348" y2="260"/>
+                    </g>
+                    <!-- Chão -->
+                    <ellipse cx="200" cy="365" rx="180" ry="30" fill="#86EFAC"/>
+                    <!-- Corpo -->
+                    <ellipse cx="200" cy="295" rx="85" ry="75" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="3"/>
+                    <path d="M122 265 Q200 295 278 265 Q270 235 200 235 Q130 235 122 265 Z" fill="#1E293B"/>
+                    <!-- Patas -->
+                    <ellipse cx="145" cy="348" rx="28" ry="20" fill="#1E293B"/>
+                    <ellipse cx="255" cy="348" rx="28" ry="20" fill="#1E293B"/>
+                    <circle cx="145" cy="348" r="10" fill="#FDA4AF"/>
+                    <circle cx="255" cy="348" r="10" fill="#FDA4AF"/>
+                    <!-- Orelhas -->
+                    <circle cx="122" cy="112" r="32" fill="#1E293B"/>
+                    <circle cx="278" cy="112" r="32" fill="#1E293B"/>
+                    <!-- Cabeça -->
+                    <ellipse cx="200" cy="182" rx="95" ry="82" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="3"/>
+                    <!-- Manchas dos olhos -->
+                    <ellipse cx="162" cy="175" rx="26" ry="32" transform="rotate(-18 162 175)" fill="#1E293B"/>
+                    <ellipse cx="238" cy="175" rx="26" ry="32" transform="rotate(18 238 175)" fill="#1E293B"/>
+                    <!-- Olhos -->
+                    <circle cx="165" cy="172" r="10" fill="#FFFFFF"/>
+                    <circle cx="167" cy="172" r="5" fill="#0F172A"/>
+                    <circle cx="235" cy="172" r="10" fill="#FFFFFF"/>
+                    <circle cx="233" cy="172" r="5" fill="#0F172A"/>
+                    <!-- Bochechas -->
+                    <ellipse cx="135" cy="205" rx="14" ry="9" fill="#FDA4AF" opacity="0.7"/>
+                    <ellipse cx="265" cy="205" rx="14" ry="9" fill="#FDA4AF" opacity="0.7"/>
+                    <!-- Nariz e Boca -->
+                    <ellipse cx="200" cy="202" rx="14" ry="9" fill="#1E293B"/>
+                    <path d="M185 216 Q200 230 215 216" stroke="#1E293B" stroke-width="4" stroke-linecap="round" fill="none"/>
+                </svg>`
+            },
+            {
+                id: 'fox',
+                name: 'Raposa Esperta',
+                emoji: '🦊',
+                bg: '#FFEDD5',
+                svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+                    <defs>
+                        <linearGradient id="forestBg" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" stop-color="#FED7AA"/>
+                            <stop offset="100%" stop-color="#FDBA74"/>
+                        </linearGradient>
+                    </defs>
+                    <rect width="400" height="400" fill="url(#forestBg)"/>
+                    <!-- Montanhas suaves -->
+                    <polygon points="0,330 110,200 230,330" fill="#FB923C" opacity="0.4"/>
+                    <polygon points="170,330 300,180 400,330" fill="#EA580C" opacity="0.3"/>
+                    <rect x="0" y="325" width="400" height="75" fill="#15803D"/>
+                    <!-- Cauda fofa -->
+                    <path d="M245 315 Q345 310 340 235 Q335 190 285 225 Q250 250 235 295 Z" fill="#EA580C"/>
+                    <path d="M340 235 Q335 190 295 218 Q315 245 335 255 Z" fill="#FFF7ED"/>
+                    <!-- Corpo -->
+                    <path d="M150 355 L165 245 L235 245 L250 355 Z" fill="#EA580C"/>
+                    <polygon points="175,245 225,245 200,320" fill="#FFF7ED"/>
+                    <!-- Orelhas pontudas -->
+                    <polygon points="118,165 105,72 178,125" fill="#EA580C"/>
+                    <polygon points="125,152 117,92 164,128" fill="#431407"/>
+                    <polygon points="282,165 295,72 222,125" fill="#EA580C"/>
+                    <polygon points="275,152 283,92 236,128" fill="#431407"/>
+                    <!-- Cabeça -->
+                    <path d="M110 180 Q200 105 290 180 Q275 248 200 255 Q125 248 110 180 Z" fill="#F97316"/>
+                    <!-- Parte branca do rosto -->
+                    <path d="M110 180 Q155 185 200 255 Q125 248 110 180 Z" fill="#FFF7ED"/>
+                    <path d="M290 180 Q245 185 200 255 Q275 248 290 180 Z" fill="#FFF7ED"/>
+                    <!-- Olhos -->
+                    <circle cx="162" cy="182" r="10" fill="#1E293B"/>
+                    <circle cx="165" cy="178" r="3.5" fill="#FFFFFF"/>
+                    <circle cx="238" cy="182" r="10" fill="#1E293B"/>
+                    <circle cx="241" cy="178" r="3.5" fill="#FFFFFF"/>
+                    <!-- Nariz -->
+                    <circle cx="200" cy="245" r="11" fill="#1E293B"/>
+                    <circle cx="203" cy="242" r="3" fill="#FFFFFF"/>
+                </svg>`
+            },
+            {
+                id: 'owl',
+                name: 'Coruja Sábia',
+                emoji: '🦉',
+                bg: '#EDE9FE',
+                svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+                    <defs>
+                        <linearGradient id="nightOwl" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" stop-color="#312E81"/>
+                            <stop offset="100%" stop-color="#6D28D9"/>
+                        </linearGradient>
+                    </defs>
+                    <rect width="400" height="400" fill="url(#nightOwl)"/>
+                    <!-- Lua e Estrelas -->
+                    <circle cx="325" cy="75" r="34" fill="#FEF08A"/>
+                    <circle cx="312" cy="65" r="30" fill="#312E81"/>
+                    <circle cx="70" cy="65" r="3" fill="#FEF08A"/>
+                    <circle cx="130" cy="45" r="4" fill="#FEF08A"/>
+                    <circle cx="240" cy="55" r="3" fill="#FEF08A"/>
+                    <circle cx="60" cy="150" r="3" fill="#FEF08A"/>
+                    <!-- Galho de árvore -->
+                    <path d="M0 335 Q200 315 400 340" stroke="#78350F" stroke-width="24" stroke-linecap="round" fill="none"/>
+                    <ellipse cx="65" cy="312" rx="18" ry="9" transform="rotate(-25 65 312)" fill="#22C55E"/>
+                    <ellipse cx="340" cy="318" rx="18" ry="9" transform="rotate(20 340 318)" fill="#22C55E"/>
+                    <!-- Corpo da Coruja -->
+                    <ellipse cx="200" cy="220" rx="95" ry="110" fill="#8B5CF6"/>
+                    <!-- Penas da cabeça -->
+                    <polygon points="118,140 105,95 155,125" fill="#7C3AED"/>
+                    <polygon points="282,140 295,95 245,125" fill="#7C3AED"/>
+                    <!-- Asas -->
+                    <ellipse cx="105" cy="230" rx="25" ry="65" transform="rotate(12 105 230)" fill="#6D28D9"/>
+                    <ellipse cx="295" cy="230" rx="25" ry="65" transform="rotate(-12 295 230)" fill="#6D28D9"/>
+                    <!-- Barriga estampada -->
+                    <ellipse cx="200" cy="252" rx="62" ry="65" fill="#DDD6FE"/>
+                    <path d="M170 235 Q180 245 190 235 M210 235 Q220 245 230 235 M160 260 Q170 270 180 260 M190 260 Q200 270 210 260 M220 260 Q230 270 240 260" stroke="#8B5CF6" stroke-width="4" stroke-linecap="round" fill="none"/>
+                    <!-- Olhos Grandes -->
+                    <circle cx="162" cy="168" r="36" fill="#FFFFFF" stroke="#5B21B6" stroke-width="4"/>
+                    <circle cx="238" cy="168" r="36" fill="#FFFFFF" stroke="#5B21B6" stroke-width="4"/>
+                    <circle cx="166" cy="168" r="18" fill="#F59E0B"/>
+                    <circle cx="234" cy="168" r="18" fill="#F59E0B"/>
+                    <circle cx="166" cy="168" r="10" fill="#0F172A"/>
+                    <circle cx="234" cy="168" r="10" fill="#0F172A"/>
+                    <circle cx="171" cy="162" r="4" fill="#FFFFFF"/>
+                    <circle cx="239" cy="162" r="4" fill="#FFFFFF"/>
+                    <!-- Bico -->
+                    <polygon points="188,188 212,188 200,212" fill="#F59E0B"/>
+                    <!-- Pés -->
+                    <g fill="#F59E0B">
+                        <rect x="165" y="318" width="8" height="18" rx="4"/><rect x="176" y="318" width="8" height="18" rx="4"/>
+                        <rect x="216" y="318" width="8" height="18" rx="4"/><rect x="227" y="318" width="8" height="18" rx="4"/>
+                    </g>
+                </svg>`
+            },
+            {
+                id: 'whale',
+                name: 'Baleia Alegre',
+                emoji: '🐳',
+                bg: '#CFFAFE',
+                svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+                    <defs>
+                        <linearGradient id="oceanBg" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" stop-color="#A5F3FC"/>
+                            <stop offset="55%" stop-color="#38BDF8"/>
+                            <stop offset="100%" stop-color="#0284C7"/>
+                        </linearGradient>
+                    </defs>
+                    <rect width="400" height="400" fill="url(#oceanBg)"/>
+                    <!-- Sol -->
+                    <circle cx="70" cy="65" r="32" fill="#FDE047"/>
+                    <!-- Ondas do Mar -->
+                    <path d="M0 245 Q50 230 100 245 T200 245 T300 245 T400 245 L400 400 L0 400 Z" fill="#0369A1" opacity="0.5"/>
+                    <!-- Jato de Água -->
+                    <path d="M195 145 Q195 85 155 75" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" fill="none"/>
+                    <path d="M205 145 Q205 85 245 75" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" fill="none"/>
+                    <circle cx="145" cy="82" r="5" fill="#FFFFFF"/>
+                    <circle cx="255" cy="82" r="5" fill="#FFFFFF"/>
+                    <!-- Cauda da Baleia -->
+                    <path d="M295 245 Q350 220 355 170 Q325 180 310 210 Q295 180 265 170 Q270 215 295 245 Z" fill="#2563EB"/>
+                    <!-- Corpo da Baleia -->
+                    <path d="M75 235 C75 155 245 145 305 235 C315 285 255 315 175 315 C105 315 75 280 75 235 Z" fill="#3B82F6"/>
+                    <!-- Barriga listrada -->
+                    <path d="M82 252 C115 315 245 315 295 255 C235 275 145 275 82 252 Z" fill="#DBEAFE"/>
+                    <path d="M125 275 Q135 295 145 305 M165 278 Q172 300 178 312 M205 278 Q208 300 210 310" stroke="#93C5FD" stroke-width="3" stroke-linecap="round" fill="none"/>
+                    <!-- Nadadeira -->
+                    <ellipse cx="215" cy="272" rx="28" ry="14" transform="rotate(28 215 272)" fill="#1D4ED8"/>
+                    <!-- Olho e Sorriso -->
+                    <circle cx="132" cy="222" r="10" fill="#0F172A"/>
+                    <circle cx="135" cy="219" r="3.5" fill="#FFFFFF"/>
+                    <circle cx="115" cy="236" r="10" fill="#F472B6" opacity="0.55"/>
+                    <path d="M88 242 Q108 258 132 246" stroke="#1E3A8A" stroke-width="4" stroke-linecap="round" fill="none"/>
+                    <!-- Bolhas -->
+                    <circle cx="55" cy="210" r="8" fill="#FFFFFF" opacity="0.6"/>
+                    <circle cx="42" cy="185" r="5" fill="#FFFFFF" opacity="0.6"/>
+                </svg>`
+            },
+            {
+                id: 'giraffe',
+                name: 'Girafa Simpática',
+                emoji: '🦒',
+                bg: '#FEF9C3',
+                svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+                    <rect width="400" height="400" fill="#FEF9C3"/>
+                    <!-- Sol e Árvore -->
+                    <circle cx="325" cy="75" r="38" fill="#FACC15"/>
+                    <path d="M0 335 Q200 310 400 335 L400 400 L0 400 Z" fill="#84CC16"/>
+                    <!-- Pescoço Longo -->
+                    <path d="M165 400 L175 215 L225 215 L245 400 Z" fill="#FBBF24"/>
+                    <!-- Manchas no pescoço -->
+                    <circle cx="192" cy="275" r="14" fill="#B45309"/>
+                    <circle cx="215" cy="315" r="16" fill="#B45309"/>
+                    <circle cx="185" cy="355" r="15" fill="#B45309"/>
+                    <!-- Chifrinhos (Ossicones) -->
+                    <rect x="165" y="75" width="10" height="38" rx="5" fill="#D97706"/>
+                    <circle cx="170" cy="72" r="10" fill="#78350F"/>
+                    <rect x="225" y="75" width="10" height="38" rx="5" fill="#D97706"/>
+                    <circle cx="230" cy="72" r="10" fill="#78350F"/>
+                    <!-- Orelhas -->
+                    <ellipse cx="122" cy="135" rx="28" ry="14" transform="rotate(-20 122 135)" fill="#FBBF24"/>
+                    <ellipse cx="278" cy="135" rx="28" ry="14" transform="rotate(20 278 135)" fill="#FBBF24"/>
+                    <!-- Cabeça -->
+                    <ellipse cx="200" cy="162" rx="68" ry="74" fill="#FBBF24"/>
+                    <!-- Manchas na testa -->
+                    <circle cx="185" cy="112" r="10" fill="#B45309"/>
+                    <circle cx="215" cy="120" r="8" fill="#B45309"/>
+                    <!-- Focinho -->
+                    <ellipse cx="200" cy="202" rx="48" ry="34" fill="#FDE68A"/>
+                    <circle cx="184" cy="195" r="5" fill="#78350F"/>
+                    <circle cx="216" cy="195" r="5" fill="#78350F"/>
+                    <path d="M182 214 Q200 228 218 214" stroke="#78350F" stroke-width="4" stroke-linecap="round" fill="none"/>
+                    <!-- Olhos -->
+                    <circle cx="164" cy="155" r="11" fill="#1E293B"/>
+                    <circle cx="167" cy="151" r="4" fill="#FFFFFF"/>
+                    <circle cx="236" cy="155" r="11" fill="#1E293B"/>
+                    <circle cx="239" cy="151" r="4" fill="#FFFFFF"/>
+                </svg>`
+            },
+            {
+                id: 'penguin',
+                name: 'Pinguim Polar',
+                emoji: '🐧',
+                bg: '#E0F2FE',
+                svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+                    <rect width="400" height="400" fill="#DBEAFE"/>
+                    <!-- Icebergs -->
+                    <polygon points="0,310 90,190 190,310" fill="#93C5FD"/>
+                    <polygon points="220,310 320,175 400,310" fill="#60A5FA"/>
+                    <rect x="0" y="305" width="400" height="95" fill="#F8FAFC"/>
+                    <!-- Pés Laranjas -->
+                    <ellipse cx="155" cy="348" rx="32" ry="15" fill="#F97316"/>
+                    <ellipse cx="245" cy="348" rx="32" ry="15" fill="#F97316"/>
+                    <!-- Asas -->
+                    <ellipse cx="105" cy="235" rx="24" ry="68" transform="rotate(18 105 235)" fill="#1E293B"/>
+                    <ellipse cx="295" cy="235" rx="24" ry="68" transform="rotate(-18 295 235)" fill="#1E293B"/>
+                    <!-- Corpo -->
+                    <ellipse cx="200" cy="225" rx="92" ry="118" fill="#1E293B"/>
+                    <!-- Barriga Branca -->
+                    <path d="M135 165 Q165 140 200 175 Q235 140 265 165 Q280 250 255 315 Q200 335 145 315 Q120 250 135 165 Z" fill="#FFFFFF"/>
+                    <!-- Cachecol Vermelho -->
+                    <path d="M130 225 Q200 248 270 225" stroke="#EF4444" stroke-width="22" stroke-linecap="round" fill="none"/>
+                    <rect x="225" y="225" width="24" height="58" rx="8" fill="#DC2626"/>
+                    <!-- Olhos -->
+                    <circle cx="168" cy="168" r="11" fill="#0F172A"/>
+                    <circle cx="171" cy="164" r="4" fill="#FFFFFF"/>
+                    <circle cx="232" cy="168" r="11" fill="#0F172A"/>
+                    <circle cx="235" cy="164" r="4" fill="#FFFFFF"/>
+                    <!-- Bico -->
+                    <polygon points="184,185 216,185 200,208" fill="#F59E0B"/>
+                </svg>`
+            }
+        ];
+
+        // Converte string SVG para Data URI seguro (UTF-8 encoded)
+        function svgToDataUrl(svgString) {
+            return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgString.trim());
+        }
+
+        /**
+         * SISTEMA DE EFEITOS SONOROS (Web Audio API - Zero dependências externas)
+         */
+        class SoundManager {
+            constructor() {
+                this.enabled = true;
+                this.ctx = null;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            playTone(freq, type = 'sine', duration = 0.15, vol = 0.12, delay = 0) {
+                if (!this.enabled) return;
+                try {
+                    this.init();
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime + delay);
+
+                    gain.gain.setValueAtTime(0.001, this.ctx.currentTime + delay);
+                    gain.gain.exponentialRampToValueAtTime(vol, this.ctx.currentTime + delay + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + delay + duration);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start(this.ctx.currentTime + delay);
+                    osc.stop(this.ctx.currentTime + delay + duration + 0.02);
+                } catch (e) {
+                    // Ignora erro caso navegador bloqueie áudio antes de interação
+                }
+            }
+
+            playSelect() {
+                this.playTone(520, 'sine', 0.1, 0.1);
+            }
+
+            playSwap() {
+                this.playTone(380, 'triangle', 0.12, 0.12);
+                this.playTone(560, 'sine', 0.14, 0.12, 0.05);
+            }
+
+            playMatch() {
+                this.playTone(660, 'sine', 0.15, 0.14);
+                this.playTone(880, 'sine', 0.22, 0.14, 0.07);
+            }
+
+            playVictory() {
+                // Fanfarra alegre ascendente (Dó - Mi - Sol - Dó8 - Mi8 - Sol8)
+                const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98];
+                notes.forEach((freq, idx) => {
+                    this.playTone(freq, 'triangle', 0.35, 0.16, idx * 0.09);
+                });
+            }
+        }
+
+        const sound = new SoundManager();
+
+        /**
+         * SISTEMA DE CONFETES E ESTRELAS PARA ANIMAÇÃO DE VITÓRIA
+         */
+        class ConfettiSystem {
+            constructor(canvasId) {
+                this.canvas = document.getElementById(canvasId);
+                this.ctx = this.canvas.getContext('2d');
+                this.particles = [];
+                this.animating = false;
+                this.resize();
+                window.addEventListener('resize', () => this.resize());
+            }
+
+            resize() {
+                this.canvas.width = window.innerWidth;
+                this.canvas.height = window.innerHeight;
+            }
+
+            burst() {
+                this.particles = [];
+                const colors = ['#F43F5E', '#F59E0B', '#10B981', '#3B82F6', '#8B5CF6', '#EC4899', '#FACC15'];
+                const shapes = ['circle', 'rect', 'star'];
+
+                // Gera 160 partículas saindo do centro e do topo
+                for (let i = 0; i < 160; i++) {
+                    const isCenterBurst = i < 100;
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = isCenterBurst ? (Math.random() * 14 + 5) : (Math.random() * 5 + 2);
+
+                    this.particles.push({
+                        x: isCenterBurst ? this.canvas.width / 2 : Math.random() * this.canvas.width,
+                        y: isCenterBurst ? this.canvas.height / 2.2 : -20,
+                        vx: isCenterBurst ? Math.cos(angle) * speed : (Math.random() - 0.5) * 4,
+                        vy: isCenterBurst ? Math.sin(angle) * speed - 4 : Math.random() * 4 + 3,
+                        size: Math.random() * 9 + 6,
+                        color: colors[Math.floor(Math.random() * colors.length)],
+                        shape: shapes[Math.floor(Math.random() * shapes.length)],
+                        rotation: Math.random() * 360,
+                        rotationSpeed: (Math.random() - 0.5) * 12,
+                        gravity: 0.25,
+                        drag: 0.98,
+                        alpha: 1
+                    });
+                }
+
+                if (!this.animating) {
+                    this.animating = true;
+                    this.loop();
+                }
+            }
+
+            drawStar(cx, cy, spikes, outerRadius, innerRadius) {
+                let rot = Math.PI / 2 * 3;
+                let x = cx;
+                let y = cy;
+                let step = Math.PI / spikes;
+
+                this.ctx.beginPath();
+                this.ctx.moveTo(cx, cy - outerRadius);
+                for (let i = 0; i < spikes; i++) {
+                    x = cx + Math.cos(rot) * outerRadius;
+                    y = cy + Math.sin(rot) * outerRadius;
+                    this.ctx.lineTo(x, y);
+                    rot += step;
+
+                    x = cx + Math.cos(rot) * innerRadius;
+                    y = cy + Math.sin(rot) * innerRadius;
+                    this.ctx.lineTo(x, y);
+                    rot += step;
+                }
+                this.ctx.lineTo(cx, cy - outerRadius);
+                this.ctx.closePath();
+                this.ctx.fill();
+            }
+
+            loop() {
+                if (!this.animating) return;
+                this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
+                let activeCount = 0;
+                for (let p of this.particles) {
+                    p.vx *= p.drag;
+                    p.vy = p.vy * p.drag + p.gravity;
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.rotation += p.rotationSpeed;
+
+                    if (p.y > this.canvas.height + 30) {
+                        p.alpha -= 0.05;
+                    }
+
+                    if (p.alpha > 0) {
+                        activeCount++;
+                        this.ctx.save();
+                        this.ctx.globalAlpha = Math.max(0, p.alpha);
+                        this.ctx.translate(p.x, p.y);
+                        this.ctx.rotate((p.rotation * Math.PI) / 180);
+                        this.ctx.fillStyle = p.color;
+
+                        if (p.shape === 'circle') {
+                            this.ctx.beginPath();
+                            this.ctx.arc(0, 0, p.size / 2, 0, Math.PI * 2);
+                            this.ctx.fill();
+                        } else if (p.shape === 'rect') {
+                            this.ctx.fillRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.65);
+                        } else {
+                            this.drawStar(0, 0, 5, p.size * 0.7, p.size * 0.32);
+                        }
+                        this.ctx.restore();
+                    }
+                }
+
+                if (activeCount > 0) {
+                    requestAnimationFrame(() => this.loop());
+                } else {
+                    this.animating = false;
+                    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                }
+            }
+        }
+
+        const confetti = new ConfettiSystem('confetti-canvas');
+
+        /**
+         * ESTADO E LÓGICA PRINCIPAL DO QUEBRA-CABEÇA
+         */
+        const state = {
+            animalIndex: 0,
+            gridSize: 3, // 3x3, 4x4, 5x5
+            pieces: [], // Array onde o índice é a posição atual no tabuleiro e o valor é o índice correto da peça
+            selectedIndex: null,
+            draggedIndex: null,
+            moves: 0,
+            seconds: 0,
+            timerInterval: null,
+            isSolved: false
+        };
+
+        // Referências DOM
+        const puzzleGrid = document.getElementById('puzzle-grid');
+        const boardContainer = document.getElementById('board-container');
+        const animalSelector = document.getElementById('animal-selector');
+        const previewThumb = document.getElementById('preview-thumb');
+        const hintImage = document.getElementById('hint-image');
+        const hintOverlay = document.getElementById('hint-overlay');
+        const animalTitle = document.getElementById('animal-title');
+        const progressBar = document.getElementById('progress-bar');
+        const progressText = document.getElementById('progress-text');
+        const timerDisplay = document.getElementById('timer-display');
+        const movesDisplay = document.getElementById('moves-display');
+        const victoryModal = document.getElementById('victory-modal');
+        const victoryCard = document.getElementById('victory-card');
+        const touchGhost = document.getElementById('touch-ghost');
+
+        // Inicializa botões de seleção de animais
+        function renderAnimalSelector() {
+            animalSelector.innerHTML = '';
+            ANIMALS.forEach((animal, idx) => {
+                const isSelected = idx === state.animalIndex;
+                const btn = document.createElement('button');
+                btn.className = `btn-game shrink-0 flex items-center gap-2 px-3 py-2 rounded-2xl border-2 transition-all ${
+                    isSelected 
+                    ? 'bg-white border-amber-400 shadow-md scale-105 ring-2 ring-amber-200' 
+                    : 'bg-white/70 hover:bg-white border-white/80 opacity-85 hover:opacity-100'
+                }`;
+                btn.innerHTML = `
+                    <span class="text-xl sm:text-2xl">${animal.emoji}</span>
+                    <span class="font-display font-bold text-xs sm:text-sm text-slate-700 whitespace-nowrap">${animal.name.split(' ')[0]}</span>
+                `;
+                btn.addEventListener('click', () => {
+                    sound.playSelect();
+                    state.animalIndex = idx;
+                    renderAnimalSelector();
+                    startNewGame();
+                });
+                animalSelector.appendChild(btn);
+            });
+        }
+
+        // Atualiza cronômetro
+        function startTimer() {
+            stopTimer();
+            state.seconds = 0;
+            updateTimerUI();
+            state.timerInterval = setInterval(() => {
+                if (!state.isSolved) {
+                    state.seconds++;
+                    updateTimerUI();
+                }
+            }, 1000);
+        }
+
+        function stopTimer() {
+            if (state.timerInterval) {
+                clearInterval(state.timerInterval);
+                state.timerInterval = null;
+            }
+        }
+
+        function formatTime(totalSeconds) {
+            const mins = Math.floor(totalSeconds / 60).toString().padStart(2, '0');
+            const secs = (totalSeconds % 60).toString().padStart(2, '0');
+            return `${mins}:${secs}`;
+        }
+
+        function updateTimerUI() {
+            timerDisplay.textContent = formatTime(state.seconds);
+        }
+
+        // Embaralhamento garantindo que não comece já resolvido
+        function generateShuffledArray(totalPieces) {
+            const arr = Array.from({ length: totalPieces }, (_, i) => i);
+            let isAlreadySolved = true;
+
+            while (isAlreadySolved) {
+                for (let i = arr.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [arr[i], arr[j]] = [arr[j], arr[i]];
+                }
+                // Verifica se pelo menos algumas peças estão fora do lugar
+                const correctCount = arr.filter((val, idx) => val === idx).length;
+                if (correctCount < totalPieces - 1) {
+                    isAlreadySolved = false;
+                }
+            }
+            return arr;
+        }
+
+        // Inicia ou reinicia uma partida
+        function startNewGame() {
+            hideVictoryModal();
+            boardContainer.classList.remove('board-victory');
+            puzzleGrid.classList.remove('solved');
+
+            const oldShine = boardContainer.querySelector('.victory-shine');
+            if (oldShine) oldShine.remove();
+
+            const currentAnimal = ANIMALS[state.animalIndex];
+            const dataUrl = svgToDataUrl(currentAnimal.svg);
+
+            previewThumb.src = dataUrl;
+            hintImage.src = dataUrl;
+            animalTitle.textContent = currentAnimal.name;
+
+            const total = state.gridSize * state.gridSize;
+            state.pieces = generateShuffledArray(total);
+            state.selectedIndex = null;
+            state.draggedIndex = null;
+            state.moves = 0;
+            state.isSolved = false;
+            movesDisplay.textContent = '0';
+
+            startTimer();
+            renderBoard();
+            updateProgress();
+        }
+
+        // Renderiza as peças no tabuleiro responsivo
+        function renderBoard() {
+            const size = state.gridSize;
+            const currentAnimal = ANIMALS[state.animalIndex];
+            const dataUrl = svgToDataUrl(currentAnimal.svg);
+
+            puzzleGrid.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+            puzzleGrid.style.gridTemplateRows = `repeat(${size}, 1fr)`;
+            puzzleGrid.innerHTML = '';
+
+            state.pieces.forEach((correctIndex, currentPos) => {
+                const piece = document.createElement('div');
+                piece.className = 'puzzle-piece';
+                piece.dataset.pos = currentPos;
+
+                // Calcula o recorte exato da imagem (background-position e background-size)
+                const row = Math.floor(correctIndex / size);
+                const col = correctIndex % size;
+
+                const posX = size > 1 ? (col / (size - 1)) * 100 : 0;
+                const posY = size > 1 ? (row / (size - 1)) * 100 : 0;
+
+                piece.style.backgroundImage = `url("${dataUrl}")`;
+                piece.style.backgroundSize = `${size * 100}% ${size * 100}%`;
+                piece.style.backgroundPosition = `${posX}% ${posY}%`;
+
+                // Indicador visual sutil quando a peça está na posição certa
+                if (correctIndex === currentPos && !state.isSolved) {
+                    piece.classList.add('correct-hint');
+                }
+
+                if (state.isSolved) {
+                    piece.classList.add('solved-piece');
+                }
+
+                if (state.selectedIndex === currentPos) {
+                    piece.classList.add('selected');
+                }
+
+                // Eventos de Mouse (Drag & Drop + Clique)
+                if (!state.isSolved) {
+                    piece.draggable = true;
+
+                    piece.addEventListener('dragstart', (e) => {
+                        state.draggedIndex = currentPos;
+                        state.selectedIndex = null;
+                        piece.style.opacity = '0.5';
+                        e.dataTransfer.effectAllowed = 'move';
+                    });
+
+                    piece.addEventListener('dragend', () => {
+                        piece.style.opacity = '1';
+                        document.querySelectorAll('.puzzle-piece').forEach(el => el.classList.remove('drag-over'));
+                    });
+
+                    piece.addEventListener('dragover', (e) => {
+                        e.preventDefault();
+                        if (state.draggedIndex !== null && state.draggedIndex !== currentPos) {
+                            piece.classList.add('drag-over');
+                        }
+                    });
+
+                    piece.addEventListener('dragleave', () => {
+                        piece.classList.remove('drag-over');
+                    });
+
+                    piece.addEventListener('drop', (e) => {
+                        e.preventDefault();
+                        piece.classList.remove('drag-over');
+                        if (state.draggedIndex !== null && state.draggedIndex !== currentPos) {
+                            swapPieces(state.draggedIndex, currentPos);
+                            state.draggedIndex = null;
+                        }
+                    });
+
+                    // Clique para selecionar e trocar
+                    piece.addEventListener('click', () => handlePieceTap(currentPos));
+
+                    // Suporte completo a toque (Touch Drag & Drop + Tap)
+                    setupTouchHandlers(piece, currentPos, dataUrl, size, posX, posY);
+                }
+
+                puzzleGrid.appendChild(piece);
+            });
+        }
+
+        // Lógica de toque e arraste em telas móveis
+        function setupTouchHandlers(piece, currentPos, dataUrl, size, posX, posY) {
+            let startX = 0;
+            let startY = 0;
+            let isDragging = false;
+            let currentHoverEl = null;
+
+            piece.addEventListener('touchstart', (e) => {
+                if (state.isSolved) return;
+                const touch = e.touches[0];
+                startX = touch.clientX;
+                startY = touch.clientY;
+                isDragging = false;
+            }, { passive: true });
+
+            piece.addEventListener('touchmove', (e) => {
+                if (state.isSolved) return;
+                const touch = e.touches[0];
+                const dx = Math.abs(touch.clientX - startX);
+                const dy = Math.abs(touch.clientY - startY);
+
+                // Inicia arraste visual se mover mais de 8px
+                if (dx > 8 || dy > 8) {
+                    isDragging = true;
+                    e.preventDefault();
+
+                    const rect = piece.getBoundingClientRect();
+                    touchGhost.style.display = 'block';
+                    touchGhost.style.width = `${rect.width}px`;
+                    touchGhost.style.height = `${rect.height}px`;
+                    touchGhost.style.left = `${touch.clientX}px`;
+                    touchGhost.style.top = `${touch.clientY}px`;
+                    touchGhost.style.backgroundImage = `url("${dataUrl}")`;
+                    touchGhost.style.backgroundSize = `${size * 100}% ${size * 100}%`;
+                    touchGhost.style.backgroundPosition = `${posX}% ${posY}%`;
+
+                    piece.style.opacity = '0.35';
+
+                    // Detecta peça sob o dedo
+                    const targetEl = document.elementFromPoint(touch.clientX, touch.clientY);
+                    if (currentHoverEl && currentHoverEl !== targetEl) {
+                        currentHoverEl.classList.remove('drag-over');
+                    }
+                    if (targetEl && targetEl.classList.contains('puzzle-piece') && targetEl !== piece) {
+                        targetEl.classList.add('drag-over');
+                        currentHoverEl = targetEl;
+                    }
+                }
+            }, { passive: false });
+
+            piece.addEventListener('touchend', (e) => {
+                touchGhost.style.display = 'none';
+                piece.style.opacity = '1';
+
+                if (currentHoverEl) {
+                    currentHoverEl.classList.remove('drag-over');
+                    currentHoverEl = null;
+                }
+
+                if (isDragging) {
+                    const touch = e.changedTouches[0];
+                    const targetEl = document.elementFromPoint(touch.clientX, touch.clientY);
+                    if (targetEl && targetEl.classList.contains('puzzle-piece')) {
+                        const targetPos = parseInt(targetEl.dataset.pos, 10);
+                        if (!isNaN(targetPos) && targetPos !== currentPos) {
+                            state.selectedIndex = null;
+                            swapPieces(currentPos, targetPos);
+                        }
+                    }
+                }
+            });
+        }
+
+        // Troca por toque/clique em duas peças
+        function handlePieceTap(pos) {
+            if (state.isSolved) return;
+
+            if (state.selectedIndex === null) {
+                state.selectedIndex = pos;
+                sound.playSelect();
+                renderBoard();
+            } else if (state.selectedIndex === pos) {
+                state.selectedIndex = null;
+                sound.playSelect();
+                renderBoard();
+            } else {
+                const from = state.selectedIndex;
+                state.selectedIndex = null;
+                swapPieces(from, pos);
+            }
+        }
+
+        // Executa a troca de posição entre duas peças
+        function swapPieces(idxA, idxB) {
+            const temp = state.pieces[idxA];
+            state.pieces[idxA] = state.pieces[idxB];
+            state.pieces[idxB] = temp;
+
+            state.moves++;
+            movesDisplay.textContent = state.moves;
+
+            // Verifica se alguma das peças trocadas foi para o lugar correto
+            const matchedA = state.pieces[idxA] === idxA;
+            const matchedB = state.pieces[idxB] === idxB;
+
+            if (matchedA || matchedB) {
+                sound.playMatch();
+            } else {
+                sound.playSwap();
+            }
+
+            renderBoard();
+            updateProgress();
+            checkVictory();
+        }
+
+        // Atualiza barra de progresso
+        function updateProgress() {
+            const total = state.pieces.length;
+            const correctCount = state.pieces.filter((val, idx) => val === idx).length;
+            const pct = Math.round((correctCount / total) * 100);
+
+            progressBar.style.width = `${pct}%`;
+            progressText.textContent = `${pct}% concluído`;
+        }
+
+        // Verifica se todas as peças estão nos lugares corretos
+        function checkVictory() {
+            const won = state.pieces.every((val, idx) => val === idx);
+            if (!won) return;
+
+            state.isSolved = true;
+            stopTimer();
+            renderBoard();
+
+            // 1. Efeitos visuais imediatos no tabuleiro (junta as peças + brilho mágico + salto)
+            puzzleGrid.classList.add('solved');
+            boardContainer.classList.add('board-victory');
+
+            const shine = document.createElement('div');
+            shine.className = 'victory-shine';
+            boardContainer.appendChild(shine);
+
+            // 2. Som comemorativo e explosão de confetes e estrelas
+            sound.playVictory();
+            confetti.burst();
+
+            // 3. Abre o modal de parabéns após admirar a imagem unida por 950ms
+            setTimeout(() => {
+                showVictoryModal();
+            }, 950);
+        }
+
+        function showVictoryModal() {
+            const currentAnimal = ANIMALS[state.animalIndex];
+            document.getElementById('victory-animal-name').textContent = currentAnimal.name;
+            document.getElementById('victory-image').src = svgToDataUrl(currentAnimal.svg);
+            document.getElementById('victory-time').textContent = formatTime(state.seconds);
+            document.getElementById('victory-moves').textContent = state.moves;
+
+            victoryModal.classList.remove('opacity-0', 'pointer-events-none');
+            victoryCard.classList.remove('scale-75');
+            victoryCard.classList.add('scale-100');
+        }
+
+        function hideVictoryModal() {
+            victoryModal.classList.add('opacity-0', 'pointer-events-none');
+            victoryCard.classList.remove('scale-100');
+            victoryCard.classList.add('scale-75');
+        }
+
+        // Eventos dos botões de controle
+        document.querySelectorAll('.diff-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                sound.playSelect();
+                state.gridSize = parseInt(btn.dataset.size, 10);
+
+                // Atualiza estilo visual dos botões de dificuldade
+                document.querySelectorAll('.diff-btn').forEach(b => {
+                    b.className = 'diff-btn btn-game py-2 px-2 rounded-xl font-display font-bold text-sm bg-white text-slate-700 hover:bg-indigo-50 border border-slate-200';
+                });
+                btn.className = 'diff-btn btn-game py-2 px-2 rounded-xl font-display font-bold text-sm bg-indigo-500 text-white border border-indigo-600';
+
+                startNewGame();
+            });
+        });
+
+        // Botão de Dica (mostrar imagem original enquanto pressionado)
+        const hintBtn = document.getElementById('hint-btn');
+        const showHint = () => {
+            if (!state.isSolved) {
+                hintOverlay.classList.remove('opacity-0');
+            }
+        };
+        const hideHint = () => {
+            hintOverlay.classList.add('opacity-0');
+        };
+
+        hintBtn.addEventListener('mousedown', showHint);
+        hintBtn.addEventListener('mouseup', hideHint);
+        hintBtn.addEventListener('mouseleave', hideHint);
+        hintBtn.addEventListener('touchstart', (e) => { e.preventDefault(); showHint(); }, { passive: false });
+        hintBtn.addEventListener('touchend', hideHint);
+
+        // Botão Embaralhar
+        document.getElementById('shuffle-btn').addEventListener('click', () => {
+            sound.playSwap();
+            startNewGame();
+        });
+
+        // Botão de Som
+        const soundToggle = document.getElementById('sound-toggle');
+        soundToggle.addEventListener('click', () => {
+            sound.enabled = !sound.enabled;
+            soundToggle.textContent = sound.enabled ? '🔊' : '🔇';
+            if (sound.enabled) sound.playSelect();
+        });
+
+        // Botões do Modal de Vitória
+        document.getElementById('next-animal-btn').addEventListener('click', () => {
+            sound.playSelect();
+            state.animalIndex = (state.animalIndex + 1) % ANIMALS.length;
+            renderAnimalSelector();
+            startNewGame();
+        });
+
+        document.getElementById('play-again-btn').addEventListener('click', () => {
+            sound.playSelect();
+            startNewGame();
+        });
+
+        // Inicializa o jogo
+        renderAnimalSelector();
+        startNewGame();
+    </script>
+</body>
+</html>
